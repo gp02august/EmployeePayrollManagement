@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="Payroll.Api.Tests/Payroll.Api.Tests.csproj" Id="0e9d2246-3a9b-48d1-b3f3-fb862eab7046" />
+  <Project Path="Payroll.Api/Payroll.Api.csproj" />
+</Solution>

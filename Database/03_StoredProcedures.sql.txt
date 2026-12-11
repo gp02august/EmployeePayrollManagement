@@ -1,0 +1,356 @@
+
+-- ============================================================
+-- Employee Payroll Management System
+-- Script: 03_StoredProcedures.sql
+-- Database: employee_payroll_db
+-- Purpose: Monthly Payroll Calculation
+-- Database Engine: PostgreSQL
+-- ============================================================
+
+
+-- ============================================================
+-- PROCEDURE: usp_run_payroll
+--
+-- Parameters:
+--   p_month = Payroll month (1-12)
+--   p_year  = Payroll year (2000-9999)
+--
+-- Payroll Rules:
+--   Gross Pay = (Basic Salary / Working Days) * Days Present
+--   PF = 12% of Basic Salary
+--   Professional Tax = Rs. 200
+--   Net Pay = Gross Pay - PF - Professional Tax
+--
+-- ============================================================
+
+CREATE OR REPLACE PROCEDURE public.usp_run_payroll
+(
+    IN p_month INTEGER,
+    IN p_year INTEGER
+)
+LANGUAGE plpgsql
+AS $procedure$
+
+DECLARE
+
+    v_employee_count INTEGER;
+
+    v_missing_attendance_count INTEGER;
+
+    v_payroll_run_id BIGINT;
+
+    v_details_count INTEGER;
+
+BEGIN
+
+    -- ========================================================
+    -- STEP 1: VALIDATE INPUT
+    -- ========================================================
+
+    IF p_month IS NULL OR p_month NOT BETWEEN 1 AND 12 THEN
+
+        RAISE EXCEPTION
+            'Invalid payroll month. Month must be between 1 and 12.';
+
+    END IF;
+
+
+    IF p_year IS NULL OR p_year NOT BETWEEN 2000 AND 9999 THEN
+
+        RAISE EXCEPTION
+            'Invalid payroll year. Year must be between 2000 and 9999.';
+
+    END IF;
+
+
+    -- ========================================================
+    -- STEP 2: PREVENT CONCURRENT PAYROLL EXECUTION
+    -- ========================================================
+
+    -- Requests for the same month/year are serialized.
+    -- Different payroll periods can execute independently.
+
+    PERFORM pg_advisory_xact_lock(p_year, p_month);
+
+
+    -- ========================================================
+    -- STEP 3: CHECK DUPLICATE PAYROLL
+    -- ========================================================
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM public.payroll_runs
+        WHERE payroll_month = p_month
+          AND payroll_year = p_year
+    ) THEN
+
+        RAISE EXCEPTION
+            'Payroll already exists for month % and year %.',
+            p_month,
+            p_year;
+
+    END IF;
+
+
+    -- ========================================================
+    -- STEP 4: FIND ELIGIBLE ACTIVE EMPLOYEES
+    -- ========================================================
+
+    -- Include employees hired on or before the last day
+    -- of the selected payroll month.
+
+    SELECT COUNT(*)
+    INTO v_employee_count
+
+    FROM public.employees e
+
+    WHERE e.is_active = TRUE
+
+      AND e.hire_date <=
+          (
+              MAKE_DATE(p_year, p_month, 1)
+              + INTERVAL '1 month - 1 day'
+          )::DATE;
+
+
+    IF v_employee_count = 0 THEN
+
+        RAISE EXCEPTION
+            'No eligible active employees found for the selected payroll period.';
+
+    END IF;
+
+
+    -- ========================================================
+    -- STEP 5: VALIDATE MISSING ATTENDANCE
+    -- ========================================================
+
+    -- Every eligible active employee must have attendance
+    -- for the selected month and year.
+
+    SELECT COUNT(*)
+
+    INTO v_missing_attendance_count
+
+    FROM public.employees e
+
+    LEFT JOIN public.attendance a
+
+        ON a.employee_id = e.employee_id
+
+       AND a.attendance_month = p_month
+
+       AND a.attendance_year = p_year
+
+    WHERE e.is_active = TRUE
+
+      AND e.hire_date <=
+          (
+              MAKE_DATE(p_year, p_month, 1)
+              + INTERVAL '1 month - 1 day'
+          )::DATE
+
+      AND a.attendance_id IS NULL;
+
+
+    IF v_missing_attendance_count > 0 THEN
+
+        RAISE EXCEPTION
+            'Payroll cannot be processed. % eligible employee(s) have missing attendance for %/%.',
+            v_missing_attendance_count,
+            p_month,
+            p_year;
+
+    END IF;
+
+
+    -- ========================================================
+    -- STEP 6: CREATE PAYROLL RUN
+    -- ========================================================
+
+    INSERT INTO public.payroll_runs
+    (
+        payroll_month,
+        payroll_year,
+        status
+    )
+
+    VALUES
+    (
+        p_month,
+        p_year,
+        'PROCESSING'
+    )
+
+    RETURNING run_id
+
+    INTO v_payroll_run_id;
+
+
+    -- ========================================================
+    -- STEP 7: CALCULATE AND SAVE EMPLOYEE PAYROLL
+    -- ========================================================
+
+    -- Calculate gross pay and PF first.
+    -- Then calculate net pay using those rounded amounts.
+
+    WITH payroll_calculations AS
+    (
+        SELECT
+
+            e.employee_id,
+
+            CONCAT_WS(
+                ' ',
+                e.first_name,
+                e.last_name
+            ) AS employee_name,
+
+            e.basic_salary,
+
+            a.working_days,
+
+            a.days_present,
+
+            -- Gross Pay = (Basic Salary / Working Days)
+            --             * Days Present
+
+            ROUND(
+                (e.basic_salary / a.working_days)
+                * a.days_present,
+                2
+            ) AS gross_pay,
+
+            -- PF = 12% of Basic Salary
+
+            ROUND(
+                e.basic_salary * 0.12,
+                2
+            ) AS pf_deduction
+
+        FROM public.employees e
+
+        INNER JOIN public.attendance a
+
+            ON a.employee_id = e.employee_id
+
+           AND a.attendance_month = p_month
+
+           AND a.attendance_year = p_year
+
+        WHERE e.is_active = TRUE
+
+          AND e.hire_date <=
+              (
+                  MAKE_DATE(p_year, p_month, 1)
+                  + INTERVAL '1 month - 1 day'
+              )::DATE
+    )
+
+    INSERT INTO public.payroll_details
+    (
+        run_id,
+        employee_id,
+        employee_name,
+        basic_salary,
+        working_days,
+        days_present,
+        gross_pay,
+        pf_deduction,
+        professional_tax,
+        net_pay
+    )
+
+    SELECT
+
+        v_payroll_run_id,
+
+        employee_id,
+
+        employee_name,
+
+        basic_salary,
+
+        working_days,
+
+        days_present,
+
+        gross_pay,
+
+        pf_deduction,
+
+        200.00,
+
+        -- Net Pay = Gross Pay - PF - Professional Tax
+
+        ROUND(
+            gross_pay - pf_deduction - 200.00,
+            2
+        )
+
+    FROM payroll_calculations;
+
+
+    -- ========================================================
+    -- STEP 8: VERIFY INSERTED PAYROLL DETAILS
+    -- ========================================================
+
+    GET DIAGNOSTICS v_details_count = ROW_COUNT;
+
+
+    IF v_details_count = 0 THEN
+
+        RAISE EXCEPTION
+            'No payroll details were generated.';
+
+    END IF;
+
+
+    -- ========================================================
+    -- STEP 9: FINALIZE PAYROLL RUN
+    -- ========================================================
+
+    UPDATE public.payroll_runs
+
+    SET
+        status = 'FINALIZED',
+
+        finalized_at = CURRENT_TIMESTAMP
+
+    WHERE run_id = v_payroll_run_id;
+
+
+    -- ========================================================
+    -- STEP 10: SUCCESS MESSAGE
+    -- ========================================================
+
+    RAISE NOTICE
+        'Payroll completed successfully. Run ID: %, Employees: %',
+        v_payroll_run_id,
+        v_details_count;
+
+
+END;
+
+$procedure$;
+
+
+-- ============================================================
+-- PROCEDURE CREATION VERIFICATION
+-- ============================================================
+
+SELECT
+    routine_name,
+    routine_type
+
+FROM information_schema.routines
+
+WHERE routine_schema = 'public'
+
+  AND routine_name = 'usp_run_payroll';
+
+
+-- ============================================================
+-- END OF SCRIPT
+-- ============================================================

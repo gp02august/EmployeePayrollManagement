@@ -1,0 +1,254 @@
+
+-- ============================================================
+-- Employee Payroll Management System
+-- Script: 04_SeedData.sql
+-- Database: employee_payroll_db
+-- Purpose: Insert Departments, Employees and Attendance
+-- ============================================================
+
+
+-- ============================================================
+-- STEP 1: INSERT DEPARTMENTS
+-- ============================================================
+
+INSERT INTO departments
+(
+    department_name
+)
+VALUES
+    ('Engineering'),
+    ('Human Resources')
+
+ON CONFLICT (department_name)
+DO NOTHING;
+
+
+-- ============================================================
+-- STEP 2: INSERT EMPLOYEES
+-- ============================================================
+
+INSERT INTO employees
+(
+    employee_code,
+    first_name,
+    last_name,
+    department_id,
+    basic_salary,
+    is_active,
+    hire_date
+)
+
+SELECT
+
+    employee_data.employee_code,
+
+    employee_data.first_name,
+
+    employee_data.last_name,
+
+    d.department_id,
+
+    employee_data.basic_salary,
+
+    TRUE,
+
+    employee_data.hire_date
+
+FROM
+(
+    VALUES
+
+        ('EMP001', 'Amit', 'Sharma',
+         'Engineering', 50000.00::NUMERIC, DATE '2024-01-15'),
+
+        ('EMP002', 'Priya', 'Verma',
+         'Engineering', 40000.00::NUMERIC, DATE '2024-03-10'),
+
+        ('EMP003', 'Rahul', 'Kumar',
+         'Engineering', 30000.00::NUMERIC, DATE '2024-06-01'),
+
+        ('EMP004', 'Neha', 'Singh',
+         'Human Resources', 25000.00::NUMERIC, DATE '2023-08-20'),
+
+        ('EMP005', 'Rohit', 'Gupta',
+         'Human Resources', 20000.00::NUMERIC, DATE '2024-02-12')
+
+) AS employee_data
+(
+    employee_code,
+    first_name,
+    last_name,
+    department_name,
+    basic_salary,
+    hire_date
+)
+
+INNER JOIN departments d
+
+    ON d.department_name = employee_data.department_name
+
+ON CONFLICT (employee_code)
+DO NOTHING;
+
+
+-- ============================================================
+-- STEP 3: INSERT ATTENDANCE FOR DECEMBER 2026
+-- ============================================================
+
+INSERT INTO attendance
+(
+    employee_id,
+    attendance_month,
+    attendance_year,
+    working_days,
+    days_present
+)
+
+SELECT
+
+    e.employee_id,
+
+    12,
+
+    2026,
+
+    attendance_data.working_days,
+
+    attendance_data.days_present
+
+FROM
+(
+    VALUES
+
+        ('EMP001', 22, 22),
+
+        ('EMP002', 22, 20),
+
+        ('EMP003', 22, 15),
+
+        ('EMP004', 22, 0),
+
+        ('EMP005', 22, 10)
+
+) AS attendance_data
+(
+    employee_code,
+    working_days,
+    days_present
+)
+
+INNER JOIN employees e
+
+    ON e.employee_code = attendance_data.employee_code
+
+ON CONFLICT
+(
+    employee_id,
+    attendance_month,
+    attendance_year
+)
+
+DO UPDATE SET
+
+    working_days = EXCLUDED.working_days,
+
+    days_present = EXCLUDED.days_present;
+
+
+-- ============================================================
+-- STEP 4: VERIFY DEPARTMENTS
+-- ============================================================
+
+SELECT
+    department_id,
+    department_name
+FROM departments
+WHERE department_name IN
+(
+    'Engineering',
+    'Human Resources'
+)
+ORDER BY department_id;
+
+
+-- ============================================================
+-- STEP 5: VERIFY EMPLOYEES
+-- ============================================================
+
+SELECT
+
+    e.employee_id,
+
+    e.employee_code,
+
+    CONCAT_WS(' ', e.first_name, e.last_name) AS employee_name,
+
+    d.department_name,
+
+    e.basic_salary,
+
+    e.is_active,
+
+    e.hire_date
+
+FROM employees e
+
+INNER JOIN departments d
+
+    ON d.department_id = e.department_id
+
+WHERE e.employee_code IN
+(
+    'EMP001',
+    'EMP002',
+    'EMP003',
+    'EMP004',
+    'EMP005'
+)
+
+ORDER BY e.employee_code;
+
+
+-- ============================================================
+-- STEP 6: VERIFY ATTENDANCE
+-- ============================================================
+
+SELECT
+
+    e.employee_code,
+
+    CONCAT_WS(' ', e.first_name, e.last_name) AS employee_name,
+
+    a.attendance_month,
+
+    a.attendance_year,
+
+    a.working_days,
+
+    a.days_present
+
+FROM attendance a
+
+INNER JOIN employees e
+
+    ON e.employee_id = a.employee_id
+
+WHERE a.attendance_month = 12
+
+  AND a.attendance_year = 2026
+
+  AND e.employee_code IN
+  (
+      'EMP001',
+      'EMP002',
+      'EMP003',
+      'EMP004',
+      'EMP005'
+  )
+
+ORDER BY e.employee_code;
+
+
+-- ============================================================
+-- END OF SCRIPT
+-- ============================================================

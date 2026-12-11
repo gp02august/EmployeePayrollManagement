@@ -1,0 +1,185 @@
+
+-- =====================================================
+-- Employee Payroll Management System
+-- Script: 02_ConstraintsAndIndexes.sql
+-- Purpose: Indexes and Payroll Immutability
+-- =====================================================
+
+
+-- =====================================================
+-- PART 1: PERFORMANCE INDEXES
+-- =====================================================
+
+-- 1. Find employees by department
+CREATE INDEX IF NOT EXISTS idx_employees_department
+ON employees(department_id);
+
+
+-- 2. Filter active employees
+CREATE INDEX IF NOT EXISTS idx_employees_active
+ON employees(is_active);
+
+
+-- 3. Find attendance for a particular month and year
+CREATE INDEX IF NOT EXISTS idx_attendance_period
+ON attendance(attendance_year, attendance_month);
+
+
+-- 4. Find payroll details for an employee across payroll runs
+CREATE INDEX IF NOT EXISTS idx_payroll_details_employee_run
+ON payroll_details(employee_id, run_id);
+
+
+-- =====================================================
+-- PART 2: PAYROLL RUN IMMUTABILITY
+-- =====================================================
+
+-- Prevent modification or deletion of finalized payroll runs.
+CREATE OR REPLACE FUNCTION fn_prevent_finalized_payroll_run_changes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+
+    IF OLD.status = 'FINALIZED' THEN
+
+        RAISE EXCEPTION
+            'Finalized payroll run cannot be modified or deleted.'
+            USING ERRCODE = '55000';
+
+    END IF;
+
+
+    -- A payroll run cannot be finalized without payroll details.
+    IF TG_OP = 'UPDATE'
+       AND OLD.status = 'PROCESSING'
+       AND NEW.status = 'FINALIZED' THEN
+
+        IF NOT EXISTS
+        (
+            SELECT 1
+            FROM payroll_details
+            WHERE run_id = OLD.run_id
+        ) THEN
+
+            RAISE EXCEPTION
+                'Cannot finalize payroll without employee payroll details.'
+                USING ERRCODE = '23514';
+
+        END IF;
+
+    END IF;
+
+
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+-- Attach trigger to payroll_runs
+DROP TRIGGER IF EXISTS trg_prevent_finalized_payroll_run_changes
+ON payroll_runs;
+
+CREATE TRIGGER trg_prevent_finalized_payroll_run_changes
+
+BEFORE UPDATE OR DELETE
+ON payroll_runs
+
+FOR EACH ROW
+
+EXECUTE FUNCTION fn_prevent_finalized_payroll_run_changes();
+
+
+-- =====================================================
+-- PART 3: PAYROLL DETAILS IMMUTABILITY
+-- =====================================================
+
+-- Prevent INSERT, UPDATE and DELETE on payroll details
+-- when the associated payroll run is finalized.
+
+CREATE OR REPLACE FUNCTION fn_prevent_finalized_payroll_details_changes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    current_status VARCHAR(20);
+BEGIN
+
+    -- For INSERT and UPDATE, check the new payroll run.
+    IF TG_OP IN ('INSERT', 'UPDATE') THEN
+
+        SELECT status
+        INTO current_status
+        FROM payroll_runs
+        WHERE run_id = NEW.run_id;
+
+        IF current_status IS DISTINCT FROM 'PROCESSING' THEN
+
+            RAISE EXCEPTION
+                'Payroll details can only be inserted or updated for a PROCESSING payroll run.'
+                USING ERRCODE = '55000';
+
+        END IF;
+
+    END IF;
+
+
+    -- For UPDATE and DELETE, check the old payroll run.
+    IF TG_OP IN ('UPDATE', 'DELETE') THEN
+
+        SELECT status
+        INTO current_status
+        FROM payroll_runs
+        WHERE run_id = OLD.run_id;
+
+        IF current_status = 'FINALIZED' THEN
+
+            RAISE EXCEPTION
+                'Finalized payroll details cannot be modified or deleted.'
+                USING ERRCODE = '55000';
+
+        END IF;
+
+    END IF;
+
+
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+
+    RETURN NEW;
+
+END;
+$$;
+
+
+-- Attach trigger to payroll_details
+DROP TRIGGER IF EXISTS trg_prevent_finalized_payroll_details_changes
+ON payroll_details;
+
+CREATE TRIGGER trg_prevent_finalized_payroll_details_changes
+
+BEFORE INSERT OR UPDATE OR DELETE
+ON payroll_details
+
+FOR EACH ROW
+
+EXECUTE FUNCTION fn_prevent_finalized_payroll_details_changes();
+
+
+-- =====================================================
+-- PART 4: COMPLETION
+-- =====================================================
+
+SELECT
+    'Indexes and immutability triggers created successfully.'
+    AS result;
+
+-- =====================================================
+-- END OF SCRIPT
+-- =====================================================
