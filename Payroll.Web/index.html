@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Payroll Management</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <header>
+        <h1>Employee Payroll Management</h1>
+        <p>Manage employees and payroll operations</p>
+    </header>
+
+    <main>
+        <section id="dashboard">
+            <h2>Dashboard</h2>
+            <p>Welcome to the Employee Payroll Management System.</p>
+        </section>
+
+        <section id="employees">
+            <h2>Employees</h2>
+            <div id="employeeList">
+                Loading employees...
+            </div>
+        </section>
+
+        <section id="runPayroll">
+            <h2>Run Payroll</h2>
+
+            <form id="payrollForm">
+                <label for="month">Month</label>
+                <select id="month" required>
+                    <option value="">Select Month</option>
+                    <option value="1">January</option>
+                    <option value="2">February</option>
+                    <option value="3">March</option>
+                    <option value="4">April</option>
+                    <option value="5">May</option>
+                    <option value="6">June</option>
+                    <option value="7">July</option>
+                    <option value="8">August</option>
+                    <option value="9">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                </select>
+
+                <label for="year">Year</label>
+                <input type="number" id="year" min="2000" max="2100" required>
+
+                <button type="submit">Run Payroll</button>
+            </form>
+
+            <div id="payrollMessage"></div>
+        </section>
+
+        
+    <section id="payrollHistory">
+        <h2>Payroll History</h2>
+
+        <div class="payroll-search">
+            <label for="historyMonth">Month</label>
+            <select id="historyMonth">
+                <option value="">Select Month</option>
+                <option value="1">January</option>
+                <option value="2">February</option>
+                <option value="3">March</option>
+                <option value="4">April</option>
+                <option value="5">May</option>
+                <option value="6">June</option>
+                <option value="7">July</option>
+                <option value="8">August</option>
+                <option value="9">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+            </select>
+
+            <label for="historyYear">Year</label>
+            <input type="number" id="historyYear"
+                min="2000" max="2100">
+
+            <button type="button" id="loadHistoryButton">
+                View Payroll
+            </button>
+        </div>
+
+        <div id="payrollList">
+            Select a month and year to view payroll history.
+        </div>
+    </section>
+   
+    <section id="payslip">
+        <h2>Employee Payslip</h2>
+
+        <div class="payslip-search">
+            <label for="payslipRunId">Payroll Run ID</label>
+            <input type="number" id="payslipRunId" min="1"
+                placeholder="Enter Payroll Run ID">
+
+            <label for="payslipEmployeeId">Employee ID</label>
+            <input type="number" id="payslipEmployeeId" min="1"
+                placeholder="Enter Employee ID">
+
+            <button type="button" id="viewPayslipButton">
+                View Payslip
+            </button>
+        </div>
+
+        <div id="payslipDetails">
+        Enter Payroll Run ID and Employee ID to view payslip.
+    </div>
+
+    <div id="pdfDownloadSection"></div>
+    </section>
+
+    </main>
+
+    <script src="js/app.js"></script>
+</body>
+</html>

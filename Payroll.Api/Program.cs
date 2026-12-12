@@ -13,6 +13,21 @@ var builder = WebApplication.CreateBuilder(args);
 // Register controllers
 builder.Services.AddControllers();
 
+//Register CORS....
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("PayrollFrontend", policy =>
+    {
+        policy
+            .WithOrigins(
+                "http://localhost:5500",
+                "http://127.0.0.1:5500"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 //Register PostgreSQL connection factory
 builder.Services.AddSingleton<
     IDbConnectionFactory,
@@ -57,6 +72,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+//Enable CORS
+app.UseCors("PayrollFrontend");
 
 app.MapControllers();
 
