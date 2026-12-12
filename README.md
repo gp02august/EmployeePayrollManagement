@@ -1,10 +1,14 @@
 # Employee Payroll Management System
 
-A backend Employee Payroll Management System built using ASP.NET Core Web API, .NET 10, PostgreSQL, Dapper, and stored procedures.
+A full-stack Employee Payroll Management System built using ASP.NET Core Web API, .NET 10, PostgreSQL, Dapper, stored procedures, and HTML, CSS, and JavaScript.
+
+The application supports employee management viewing, monthly payroll processing, payroll history, employee payslips, and downloadable PDF payslips.
 
 ## 1. Technology Stack
 
-- **Backend:** ASP.NET Core Web API (.NET 10)
+### Backend
+
+- **Framework:** ASP.NET Core Web API (.NET 10)
 - **Database:** PostgreSQL
 - **Data Access:** Dapper and Npgsql
 - **API Documentation:** Swagger / OpenAPI
@@ -12,28 +16,56 @@ A backend Employee Payroll Management System built using ASP.NET Core Web API, .
 - **Unit Testing:** xUnit
 - **Architecture:** Controller → Service → Repository → Database
 
+### Frontend
+
+- **HTML5:** Application structure
+- **CSS3:** Styling and responsive layout
+- **JavaScript:** API integration and application functionality
+- **HTTP Communication:** Fetch API
+
 ## 2. Project Structure
 
 ```text
 EmployeePayrollManagement
 ├── Database
-│   ├── 01_CreateTables.sql
-│   ├── 02_ConstraintsAndIndexes.sql
-│   ├── 03_StoredProcedures.sql
-│   └── 04_SeedData.sql
+│   ├── 01_CreateTables.sql.txt
+│   ├── 02_ConstraintsAndIndexes.sql.txt
+│   ├── 03_StoredProcedures.sql.txt
+│   └── 04_SeedData.sql.txt
+│
 ├── Payroll.Api
 │   ├── Controllers
 │   ├── Data
 │   ├── Exceptions
 │   ├── Helpers
 │   ├── Models
+│   │   ├── DTOs
+│   │   └── Entities
 │   ├── Repositories
+│   │   ├── Implementations
+│   │   └── Interfaces
 │   ├── Services
+│   │   ├── Implementations
+│   │   └── Interfaces
 │   ├── Program.cs
-│   └── appsettings.json
+│   ├── appsettings.example.json
+│   └── Payroll.Api.csproj
+│
 ├── Payroll.Api.Tests
-│   └── PayrollCalculatorTests.cs
-└── EmployeePayrollManagement.sln
+│   ├── PayrollCalculatorTests.cs
+│   └── Payroll.Api.Tests.csproj
+│
+├── Payroll.Web
+│   ├── assets
+│   ├── css
+│   │   └── style.css
+│   ├── js
+│   │   └── app.js
+│   └── index.html
+│
+├── EmployeePayrollManagement.slnx
+├── .gitignore
+└── README.md
 ```
 
 ## 3. Prerequisites
@@ -42,33 +74,55 @@ Install the following:
 
 - .NET 10 SDK
 - PostgreSQL
-- Visual Studio 2026 or compatible IDE
+- Visual Studio 2026 or another compatible IDE
 - pgAdmin (optional)
+- Python 3 (for running the frontend using a local HTTP server)
 
 ## 4. Database Setup
 
-1. Create a PostgreSQL database for the application.
-2. Open the database using pgAdmin.
-3. Execute the SQL scripts in the following order:
+1. Install and start PostgreSQL.
+2. Create a PostgreSQL database for the application.
+3. Open the database using pgAdmin.
+4. Execute the SQL scripts in the following order:
 
-   - `01_CreateTables.sql`
-   - `02_ConstraintsAndIndexes.sql`
-   - `03_StoredProcedures.sql`
-   - `04_SeedData.sql`
+   - `01_CreateTables.sql.txt`
+   - `02_ConstraintsAndIndexes.sql.txt`
+   - `03_StoredProcedures.sql.txt`
+   - `04_SeedData.sql.txt`
 
-The scripts create the required tables, constraints, indexes, triggers, payroll stored procedure, and sample records.
+The scripts create the required tables, relationships, foreign keys, constraints, indexes, triggers, payroll stored procedure, and sample records.
+
+The seed script inserts sample departments, employees, and attendance records for testing payroll processing.
 
 ## 5. Configure Database Connection
 
-Configure the `DefaultConnection` connection string using .NET User Secrets.
+The application requires a PostgreSQL connection string.
 
-From the solution directory, run:
+Create your local configuration file by copying:
+
+`Payroll.Api/appsettings.example.json`
+
+to:
+
+`Payroll.Api/appsettings.json`
+
+Update the `DefaultConnection` value with your PostgreSQL database details.
+
+Example:
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=YOUR_DATABASE;Username=YOUR_USERNAME;Password=YOUR_PASSWORD"
+  }
+}
+```
+
+Alternatively, configure the connection string using .NET User Secrets:
 
 ```powershell
 dotnet user-secrets init --project Payroll.Api
 ```
-
-Then configure your PostgreSQL connection string:
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=YOUR_DATABASE;Username=YOUR_USERNAME;Password=YOUR_PASSWORD" --project Payroll.Api
@@ -76,11 +130,15 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Po
 
 Replace the placeholders with your PostgreSQL database details.
 
-Do not commit database passwords or other secrets to source control.
+**Important:** Do not commit database passwords or other sensitive credentials to source control.
 
 ## 6. Run the Application
 
-From the solution directory:
+The backend API and frontend must run separately.
+
+### Step 1: Start the Backend API
+
+Open PowerShell in the solution directory:
 
 ```powershell
 dotnet restore
@@ -88,17 +146,55 @@ dotnet build
 dotnet run --project Payroll.Api
 ```
 
-Open Swagger using the HTTPS URL displayed in the application output.
+The API runs at:
+
+`https://localhost:7078`
+
+Open Swagger to explore and test the API:
+
+`https://localhost:7078/swagger`
+
+If HTTPS certificate warnings appear during local development, trust the .NET development certificate:
+
+```powershell
+dotnet dev-certs https --trust
+```
+
+### Step 2: Start the Frontend
+
+Open a second PowerShell terminal:
+
+```powershell
+cd Payroll.Web
+py -m http.server 5500
+```
+
+Open the frontend in your browser:
+
+`http://localhost:5500`
+
+Keep both the backend API and frontend HTTP server running while using the application.
+
+### Step 3: Use the Application
+
+The frontend provides the following functionality:
+
+- View the employee list.
+- Run monthly payroll by selecting a month and year.
+- View payroll execution results.
+- View payroll history with pagination.
+- Retrieve an employee's payslip.
+- Download employee payslips as PDF files.
 
 ## 7. API Endpoints
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/employees` | Retrieve employees |
-| POST | `/api/payroll/run` | Run monthly payroll |
-| GET | `/api/payroll/{month}/{year}` | Retrieve payroll with pagination |
-| GET | `/api/payroll/{runId}/slip/{employeeId}` | Retrieve employee payslip |
-| GET | `/api/payroll/{runId}/slip/{employeeId}/pdf` | Download PDF payslip |
+| Method | Endpoint                                       | Description                      |
+| ------ | ---------------------------------------------- | -------------------------------- |
+| GET    | `/api/employees`                             | Retrieve employees               |
+| POST   | `/api/payroll/run`                           | Run monthly payroll              |
+| GET    | `/api/payroll/{month}/{year}`                | Retrieve payroll with pagination |
+| GET    | `/api/payroll/{runId}/slip/{employeeId}`     | Retrieve employee payslip        |
+| GET    | `/api/payroll/{runId}/slip/{employeeId}/pdf` | Download PDF payslip             |
 
 ### Run Payroll
 
@@ -212,8 +308,25 @@ Key implementation choices:
 - Database triggers enforce finalized payroll immutability.
 - QuestPDF generates downloadable employee payslips.
 - xUnit is used for unit testing.
+- The frontend communicates with the backend using REST API calls.
 
-## 13. Future Improvements
+## 13. Assumptions and Limitations
+
+### Assumptions
+
+- PostgreSQL is available and running before the application starts.
+- The database scripts are executed before running the application.
+- Attendance records are available for the selected payroll period.
+- Payroll is processed once per month and year.
+
+### Limitations
+
+- Authentication and role-based authorization are not implemented.
+- Employee creation, update, and deletion APIs are not included.
+- Automated database integration tests are not included.
+- CI/CD deployment is not configured.
+
+## 14. Future Improvements
 
 - Database integration tests for stored procedures.
 - Authentication and role-based authorization.
@@ -223,6 +336,8 @@ Key implementation choices:
 
 ---
 
-**Project:** Employee Payroll Management System  
-**Framework:** .NET 10  
+**Project:** Employee Payroll Management System
+**Framework:** .NET 10
 **Database:** PostgreSQL
+**Frontend:** HTML, CSS, JavaScript
+**Architecture:** ASP.NET Core Web API with Service and Repository layers

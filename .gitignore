@@ -361,3 +361,23 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Environment and local configuration files
+.env
+.env.*
+!.env.example
+
+# Local application settings containing secrets
+appsettings.Development.json
+appsettings.Local.json
+
+# Logs
+*.log
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Local database credentials
+/Payroll.Api/appsettings.json
+/Payroll.Api/appsettings.local-backup.json
